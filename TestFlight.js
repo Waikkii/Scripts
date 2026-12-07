@@ -1,12 +1,13 @@
 /*
  * TestFlight 公开邀请监控 — Surge iOS
  * 只读取公开页面；仅首次开放或重新开放时通知。满员和错误只记日志。
+ * 同一轮新开放的链接合并为一条通知，正文包含完整链接，便于快捷指令批量打开。
  * 在仓库的 APPS 中增加条目即可。
  * 修改后请在 Surge 中更新此远程脚本，再运行检查。
  */
 "use strict";
 
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const APPS = [
   { name: "微信 WeChat", url: "https://testflight.apple.com/join/6z7W3rx1" },
   // { name: "另一个应用", url: "https://testflight.apple.com/join/替换成邀请码" },
@@ -139,22 +140,20 @@ async function checkApp(app) {
       throw new Error("页面状态无法识别：" + (message.slice(0, 100) || "未找到 TestFlight 状态文字"));
     }
     const notify = status === "open" && previous.status !== "open";
-    if (notify) {
-      $notification.post("TestFlight 有名额", app.name,
-        "邀请页面已开放。点击打开链接，前往 TestFlight 加入。", {
-          url: app.url,
-          sound: true,
-        });
-    }
-    saveState(key, { status, checkedAt, confirmedAt: checkedAt, error: null, version: VERSION });
+    const state = { status, checkedAt, confirmedAt: checkedAt, error: null, version: VERSION };
     const line = app.name + "：" + LABELS[status];
     console.log(checkedAt + " " + line);
+    // 新开放状态等汇总通知提交后再保存，避免通知失败后被当作已提醒。
+    if (notify) return { app, key, state };
+    saveState(key, state);
+    return null;
   } catch (error) {
     // 检测失败不改变上次确认的开放/已满状态，避免恢复网络后重复提醒。
     const message = String(error.message || error).slice(0, 160);
     saveState(key, Object.assign({}, previous, { checkedAt, error: message, version: VERSION }));
     const line = app.name + "：检测失败（" + message + "）";
     console.log(checkedAt + " " + line);
+    return null;
   }
 }
 
@@ -172,7 +171,20 @@ async function main() {
     seen[app.code] = true;
     return true;
   });
-  await Promise.all(apps.map(checkApp));
+  const results = await Promise.all(apps.map(checkApp));
+  const opened = results.filter(Boolean);
+  if (!opened.length) return;
+
+  // 快捷指令监听 Surge 的此标题，从“通知 → 正文”提取 URL 后执行“打开 URL”。
+  // 一轮一条通知，避免同时触发多个自动化；点击通知本身仍打开第一项。
+  const subtitle = opened.length === 1 ? opened[0].app.name : opened.length + " 个应用开放";
+  const body = opened.map(item => item.app.name + "\n" + item.app.url).join("\n\n");
+  $notification.post("TestFlight 有名额", subtitle, body, {
+    url: opened[0].app.url,
+    sound: true,
+  });
+  opened.forEach(item => saveState(item.key, item.state));
+  console.log("TestFlight 已提交 " + opened.length + " 个开放链接的汇总通知。");
 }
 
 main().catch(error => {
