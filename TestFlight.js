@@ -1,12 +1,12 @@
 /*
  * TestFlight 公开邀请监控 — Surge iOS
- * 只读取公开页面；开放时通知。支持多个链接。
+ * 只读取公开页面；仅首次开放或重新开放时通知。满员和错误只记日志。
  * 在仓库的 APPS 中增加条目即可。
  * 修改后请在 Surge 中更新此远程脚本，再运行检查。
  */
 "use strict";
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const APPS = [
   { name: "微信 WeChat", url: "https://testflight.apple.com/join/6z7W3rx1" },
   // { name: "另一个应用", url: "https://testflight.apple.com/join/替换成邀请码" },
@@ -16,7 +16,6 @@ const APPS = [
 const POLICY = "";
 const REQUEST_TIMEOUT = 12;
 const LABELS = { open: "开放加入", full: "名额已满", closed: "暂停招募" };
-const MANUAL = typeof $trigger !== "undefined";
 
 function plainText(html) {
   return html.replace(/<[^>]*>/g, " ")
@@ -130,7 +129,6 @@ function requestPage(url) {
 async function checkApp(app) {
   const key = "tf-monitor-" + app.code;
   const previous = loadState(key);
-  const first = !previous.checkedAt || previous.version !== VERSION;
   const checkedAt = new Date().toISOString();
   try {
     const page = await requestPage(app.url);
@@ -151,14 +149,12 @@ async function checkApp(app) {
     saveState(key, { status, checkedAt, confirmedAt: checkedAt, error: null, version: VERSION });
     const line = app.name + "：" + LABELS[status];
     console.log(checkedAt + " " + line);
-    return { line, first, notified: notify };
   } catch (error) {
     // 检测失败不改变上次确认的开放/已满状态，避免恢复网络后重复提醒。
     const message = String(error.message || error).slice(0, 160);
     saveState(key, Object.assign({}, previous, { checkedAt, error: message, version: VERSION }));
     const line = app.name + "：检测失败（" + message + "）";
     console.log(checkedAt + " " + line);
-    return { line, first, notified: false };
   }
 }
 
@@ -176,19 +172,9 @@ async function main() {
     seen[app.code] = true;
     return true;
   });
-  const results = await Promise.all(apps.map(checkApp));
-  if ((MANUAL || results.some(r => r.first)) && !results.some(r => r.notified)) {
-    $notification.post("TestFlight 检查结果", "v" + VERSION + " · 已检查 " + apps.length + " 个链接",
-      results.map(r => r.line).join("\n"), { sound: false });
-  }
+  await Promise.all(apps.map(checkApp));
 }
 
 main().catch(error => {
-  const message = String(error.message || error);
-  console.log(message);
-  const key = "tf-monitor-setup-error";
-  if (MANUAL || $persistentStore.read(key) !== message) {
-    $notification.post("TestFlight 监控配置需要修改", "", message);
-    $persistentStore.write(message, key);
-  }
+  console.log("TestFlight v" + VERSION + " 检查失败：" + String(error.message || error));
 }).then(() => $done());
