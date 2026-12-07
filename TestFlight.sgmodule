@@ -1,7 +1,7 @@
 #!name=TestFlight 名额监控
-#!desc=每 10 分钟检查公开邀请链接，仅首次开放或重新开放时汇总通知；正文含全部新开放链接，可接快捷指令批量打开。满员和错误只记日志。在 TestFlight.js 的 APPS 列表中添加多个链接。
+#!desc=每 10 分钟检查公开邀请链接，仅首次开放或重新开放时汇总通知；正文含全部新开放链接，可接快捷指令批量打开。满员和错误只记日志。日志搜索 TFMonitor。在 TestFlight.js 的 APPS 列表中添加多个链接。
 #!author=Waikiki
 #!category=实用工具🛠️
 
 [Script]
-TFMonitor = type=cron,cronexp="*/10 * * * *",script-path=https://raw.githubusercontent.com/Waikkii/Scripts/refs/heads/main/TestFlight.js?v=1.2.0,timeout=30,wake-system=true
+TFMonitor = type=cron,cronexp="*/10 * * * *",script-path=https://raw.githubusercontent.com/Waikkii/Scripts/refs/heads/main/TestFlight.js?v=1.2.1,timeout=30,wake-system=true

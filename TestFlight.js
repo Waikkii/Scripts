@@ -2,12 +2,13 @@
  * TestFlight 公开邀请监控 — Surge iOS
  * 只读取公开页面；仅首次开放或重新开放时通知。满员和错误只记日志。
  * 同一轮新开放的链接合并为一条通知，正文包含完整链接，便于快捷指令批量打开。
+ * 日志统一以 [TFMonitor] 开头，在 Surge 日志中搜索 TFMonitor 即可。
  * 在仓库的 APPS 中增加条目即可。
  * 修改后请在 Surge 中更新此远程脚本，再运行检查。
  */
 "use strict";
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const APPS = [
   { name: "微信 WeChat", url: "https://testflight.apple.com/join/6z7W3rx1" },
   // { name: "另一个应用", url: "https://testflight.apple.com/join/替换成邀请码" },
@@ -17,6 +18,10 @@ const APPS = [
 const POLICY = "";
 const REQUEST_TIMEOUT = 12;
 const LABELS = { open: "开放加入", full: "名额已满", closed: "暂停招募" };
+
+function log(message) {
+  console.log("[TFMonitor] " + message);
+}
 
 function plainText(html) {
   return html.replace(/<[^>]*>/g, " ")
@@ -82,7 +87,7 @@ function logUnknownPage(app, page, message) {
   const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(body);
   const headers = page.headers || {};
   const contentTypeKey = Object.keys(headers).find(key => key.toLowerCase() === "content-type");
-  console.log("TestFlight 页面诊断 " + JSON.stringify({
+  log("TestFlight 页面诊断 " + JSON.stringify({
     version: VERSION, app: app.name, http: page.status,
     contentType: contentTypeKey ? headers[contentTypeKey] : "",
     bodyType: typeof page.body, length: body.length,
@@ -98,7 +103,7 @@ function loadState(key) {
 
 function saveState(key, state) {
   if (!$persistentStore.write(JSON.stringify(state), key)) {
-    console.log("警告：状态未能保存，可能出现重复提醒。");
+    log("警告：状态未能保存，可能出现重复提醒。");
   }
 }
 
@@ -142,7 +147,7 @@ async function checkApp(app) {
     const notify = status === "open" && previous.status !== "open";
     const state = { status, checkedAt, confirmedAt: checkedAt, error: null, version: VERSION };
     const line = app.name + "：" + LABELS[status];
-    console.log(checkedAt + " " + line);
+    log(checkedAt + " " + line);
     // 新开放状态等汇总通知提交后再保存，避免通知失败后被当作已提醒。
     if (notify) return { app, key, state };
     saveState(key, state);
@@ -152,13 +157,13 @@ async function checkApp(app) {
     const message = String(error.message || error).slice(0, 160);
     saveState(key, Object.assign({}, previous, { checkedAt, error: message, version: VERSION }));
     const line = app.name + "：检测失败（" + message + "）";
-    console.log(checkedAt + " " + line);
+    log(checkedAt + " " + line);
     return null;
   }
 }
 
 async function main() {
-  console.log("TestFlight v" + VERSION + " 开始检查");
+  log("TestFlight v" + VERSION + " 开始检查");
   if (!APPS.length) throw new Error("请先在 APPS 中添加 TestFlight 邀请链接。");
   if (APPS.length > 20) throw new Error("此版本每次最多检查 20 个链接，请缩小监控列表。");
   const seen = {};
@@ -184,9 +189,9 @@ async function main() {
     sound: true,
   });
   opened.forEach(item => saveState(item.key, item.state));
-  console.log("TestFlight 已提交 " + opened.length + " 个开放链接的汇总通知。");
+  log("TestFlight 已提交 " + opened.length + " 个开放链接的汇总通知。");
 }
 
 main().catch(error => {
-  console.log("TestFlight v" + VERSION + " 检查失败：" + String(error.message || error));
+  log("TestFlight v" + VERSION + " 检查失败：" + String(error.message || error));
 }).then(() => $done());
