@@ -10,8 +10,8 @@
 
 const VERSION = "1.2.1";
 const APPS = [
-  { name: "微信 WeChat", url: "https://testflight.apple.com/join/6z7W3rx1" },
-  // { name: "另一个应用", url: "https://testflight.apple.com/join/替换成邀请码" },
+  { name: "微信", url: "https://testflight.apple.com/join/6z7W3rx1" },
+  { name: "红果短剧", url: "https://testflight.apple.com/join/Rfr1mzqS" },
 ];
 
 // 留空使用 Surge 当前路由。需要指定出口时，填写已有的策略组名称。
